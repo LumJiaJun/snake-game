@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Trophy, RefreshCw, Play, Pause, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Settings, Palette } from 'lucide-react';
+import { Trophy, RefreshCw, Play, Pause, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Settings, Palette, Volume2, VolumeX, Music } from 'lucide-react';
 
 const GRID_SIZE = 20;
 const INITIAL_SNAKE = [
@@ -42,8 +42,13 @@ export default function App() {
   const [speed, setSpeed] = useState(INITIAL_SPEED);
   const [snakeColors, setSnakeColors] = useState(COLOR_PALETTE[0]);
   const [timer, setTimer] = useState(0);
+  const [isMusicEnabled, setIsMusicEnabled] = useState(false);
+  const [isSfxEnabled, setIsSfxEnabled] = useState(true);
   
   const gameLoopRef = useRef<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const sfxEatRef = useRef<HTMLAudioElement | null>(null);
+  const sfxDieRef = useRef<HTMLAudioElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const lastUpdateRef = useRef<number>(0);
@@ -58,6 +63,42 @@ export default function App() {
     }
     return () => clearInterval(interval);
   }, [isPaused, isGameOver]);
+
+  // Audio Logic
+  useEffect(() => {
+    if (!audioRef.current) {
+      audioRef.current = new Audio('https://assets.mixkit.co/music/preview/mixkit-tech-house-vibes-130.mp3');
+      audioRef.current.loop = true;
+      audioRef.current.volume = 0.3;
+    }
+    if (!sfxEatRef.current) {
+      sfxEatRef.current = new Audio('https://assets.mixkit.co/sfx/preview/mixkit-arcade-mechanical-point-1089.mp3');
+      sfxEatRef.current.volume = 0.5;
+    }
+    if (!sfxDieRef.current) {
+      sfxDieRef.current = new Audio('https://assets.mixkit.co/sfx/preview/mixkit-retro-arcade-lose-2027.mp3');
+      sfxDieRef.current.volume = 0.5;
+    }
+
+    if (isMusicEnabled && !isPaused && !isGameOver) {
+      audioRef.current.play().catch(() => setIsMusicEnabled(false));
+    } else {
+      audioRef.current.pause();
+    }
+
+    return () => {
+      audioRef.current?.pause();
+    };
+  }, [isMusicEnabled, isPaused, isGameOver]);
+
+  const playSfx = (type: 'eat' | 'die') => {
+    if (!isSfxEnabled) return;
+    const sound = type === 'eat' ? sfxEatRef.current : sfxDieRef.current;
+    if (sound) {
+      sound.currentTime = 0;
+      sound.play().catch(() => {});
+    }
+  };
 
   // Load preferences
   useEffect(() => {
@@ -132,6 +173,7 @@ export default function App() {
         // Collision with self
         if (prevSnake.some(segment => segment.x === newHead.x && segment.y === newHead.y)) {
           setIsGameOver(true);
+          playSfx('die');
           return prevSnake;
         }
 
@@ -142,6 +184,7 @@ export default function App() {
         
         if (foodIndex !== -1) {
           setScore(s => s + 10);
+          playSfx('eat');
           // Replace only the eaten food
           setFoods(prevFoods => {
             const nextFoods = [...prevFoods];
@@ -315,20 +358,48 @@ export default function App() {
             </div>
 
             {/* Color Picker */}
-            <div className="flex gap-2 items-center bg-slate-900/50 p-2 px-3 rounded-full border border-slate-800 backdrop-blur-sm self-start">
-              <Palette className="w-3.5 h-3.5 text-slate-500" />
-              <div className="flex gap-2">
-                {COLOR_PALETTE.map((color) => (
-                  <button
-                    key={color.head}
-                    onClick={() => handleColorChange(color)}
-                    className={`w-4 h-4 rounded-full transition-transform hover:scale-125 focus:outline-none focus:ring-1 focus:ring-slate-300 ${
-                      snakeColors.head === color.head ? 'ring-2 ring-white scale-110' : ''
-                    }`}
-                    style={{ backgroundColor: color.head }}
-                  />
-                ))}
+            <div className="flex gap-4 items-center">
+              <div className="flex gap-2 items-center bg-slate-900/50 p-2 px-3 rounded-full border border-slate-800 backdrop-blur-sm self-start">
+                <Palette className="w-3.5 h-3.5 text-slate-500" />
+                <div className="flex gap-2">
+                  {COLOR_PALETTE.map((color) => (
+                    <button
+                      key={color.head}
+                      onClick={() => handleColorChange(color)}
+                      className={`w-4 h-4 rounded-full transition-transform hover:scale-125 focus:outline-none focus:ring-1 focus:ring-slate-300 ${
+                        snakeColors.head === color.head ? 'ring-2 ring-white scale-110' : ''
+                      }`}
+                      style={{ backgroundColor: color.head }}
+                    />
+                  ))}
+                </div>
               </div>
+
+              {/* Music Toggle */}
+              <button
+                onClick={() => setIsMusicEnabled(!isMusicEnabled)}
+                className={`flex items-center justify-center w-9 h-9 rounded-full border transition-all ${
+                  isMusicEnabled 
+                    ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400' 
+                    : 'bg-slate-900/50 border-slate-800 text-slate-500'
+                }`}
+                title={isMusicEnabled ? 'Disable Music' : 'Enable Music'}
+              >
+                <Music className="w-4 h-4" />
+              </button>
+
+              {/* SFX Toggle */}
+              <button
+                onClick={() => setIsSfxEnabled(!isSfxEnabled)}
+                className={`flex items-center justify-center w-9 h-9 rounded-full border transition-all ${
+                  isSfxEnabled 
+                    ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400' 
+                    : 'bg-slate-900/50 border-slate-800 text-slate-500'
+                }`}
+                title={isSfxEnabled ? 'Disable Effects' : 'Enable Effects'}
+              >
+                {isSfxEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              </button>
             </div>
           </div>
           
