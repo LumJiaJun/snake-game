@@ -41,11 +41,23 @@ export default function App() {
   const [isPaused, setIsPaused] = useState(true);
   const [speed, setSpeed] = useState(INITIAL_SPEED);
   const [snakeColors, setSnakeColors] = useState(COLOR_PALETTE[0]);
+  const [timer, setTimer] = useState(0);
   
   const gameLoopRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const lastUpdateRef = useRef<number>(0);
+
+  // Timer logic
+  useEffect(() => {
+    let interval: number | undefined;
+    if (!isPaused && !isGameOver) {
+      interval = window.setInterval(() => {
+        setTimer(t => t + 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [isPaused, isGameOver]);
 
   // Load preferences
   useEffect(() => {
@@ -100,6 +112,7 @@ export default function App() {
     setFoods(initialFoods);
     
     setScore(0);
+    setTimer(0);
     setIsGameOver(false);
     setIsPaused(false);
     setSpeed(INITIAL_SPEED);
@@ -320,6 +333,12 @@ export default function App() {
           </div>
           
           <div className="flex gap-8 w-full md:w-auto justify-between md:justify-end">
+            <div id="game-timer" className="flex flex-col items-end">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-slate-500">Time</span>
+              <span className="text-3xl font-mono leading-none">
+                {Math.floor(timer / 60)}:{(timer % 60).toString().padStart(2, '0')}
+              </span>
+            </div>
             <div id="current-score" className="flex flex-col items-end">
               <span className="text-[10px] font-mono uppercase tracking-widest text-slate-500">Score</span>
               <span className="text-3xl font-mono leading-none">{score.toString().padStart(4, '0')}</span>
